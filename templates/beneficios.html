@@ -1,0 +1,283 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Beneficios - Fundación A Ganar</title>
+        <style>
+                    /* --- 1. Variables y Reset Básico --- */
+                    :root {
+                        /* Colores inspirados en el estilo institucional */
+                        --primary-blue: #004aad; /* Azul sólido */
+                        --accent-orange: #ff6600; /* Naranja para detalles */
+                        --bg-light: #f4f7f6;
+                        --text-dark: #333333;
+                        --card-white: #ffffff;
+                    }
+
+                    * {
+                        box-sizing: border-box;
+                        margin: 0;
+                        padding: 0;
+                    }
+
+                    body {
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                        background-color: var(--bg-light);
+                        color: var(--text-dark);
+                        line-height: 1.6;
+                    }
+
+                    /* --- 2. Encabezado de Sección --- */
+                    /* --- NUEVO: Header con Logo a la Izquierda --- */
+            .benefits-header {
+                display: flex; /* Flexbox para alinear logo y texto */
+                align-items: center;
+                justify-content: space-between; /* Logo izq, Texto derecha/centro */
+                padding: 20px 40px;
+                background-color: var(--card-white);
+                border-bottom: 3px solid var(--accent-orange);
+                position: relative;
+            }
+
+            .logo-fundacion {
+                height: 60px; /* Ajusta este tamaño según tu logo */
+                width: auto;
+            }
+
+            .header-text {
+                text-align: right; /* O center, según prefieras */
+            }
+
+            .header-text h1 {
+                font-size: 2rem;
+                color: var(--primary-blue);
+                margin: 0;
+            }
+
+            /* --- NUEVO: Logo "Beneficios" Centrado (Opción A) --- */
+            .hero-logo-container {
+                text-align: center;
+                padding: 30px 20px 10px;
+                background-color: var(--bg-light);
+            }
+
+            .logo-beneficios-img {
+                max-width: 300px; /* Tamaño máximo para que no se vea gigante */
+                height: auto;
+                filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); /* Sombrita suave */
+            }
+
+            /* --- OPCIÓN B: Logo de fondo (Marca de agua) --- */
+            /* Si prefieres esto, agrega la clase 'watermark-mode' al body */
+            body.watermark-mode {
+                position: relative;
+            }
+
+            body.watermark-mode::before {
+                content: "";
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 60%; /* Ocupa el 60% de la pantalla */
+                height: 60%;
+                /* Asegúrate de cambiar la ruta aquí si usas este modo */
+                background-image: url("{% static 'logos/logo_beneficios.png' %}"); 
+                background-repeat: no-repeat;
+                background-position: center;
+                background-size: contain;
+                opacity: 0.05; /* Muy sutil (5% de opacidad) */
+                z-index: -1; /* Se va al fondo de todo */
+                pointer-events: none;
+            }
+
+                    .benefits-header h1 {
+                        font-size: 2.5rem;
+                        color: var(--primary-blue);
+                        margin-bottom: 10px;
+                    }
+
+                    .benefits-header p {
+                        font-size: 1.1rem;
+                        color: #666;
+                        max-width: 600px;
+                        margin: 0 auto;
+                    }
+
+                    /* --- 3. Grid de Logos --- */
+                    .container {
+                        max-width: 1200px;
+                        margin: 0 auto;
+                        padding: 40px 20px;
+                    }
+
+                    .partners-grid {
+                        display: grid;
+                        /* Grid automático: Rellena con tantas columnas como quepan (mínimo 200px) */
+                        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                        gap: 30px;
+                    }
+
+                    /* --- 4. Tarjeta del Comercio --- */
+                    .partner-card {
+                        background: var(--card-white);
+                        border-radius: 12px;
+                        padding: 20px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        height: 180px; /* Altura fija para uniformidad */
+                        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+                        transition: transform 0.3s ease, box-shadow 0.3s ease;
+                        cursor: pointer;
+                        position: relative;
+                        overflow: hidden;
+                        border: 1px solid #eee;
+                    }
+
+                    /* Efecto al pasar el mouse */
+                    .partner-card:hover {
+                        transform: translateY(-5px);
+                        box-shadow: 0 10px 20px rgba(0,74,173, 0.15); /* Sombra azulada sutil */
+                        border-color: var(--primary-blue);
+                    }
+
+                    .partner-card img {
+                        max-width: 80%;
+                        max-height: 80%;
+                        object-fit: contain; /* Asegura que el logo no se deforme */
+                        filter: grayscale(100%); /* Opcional: Logos en blanco y negro por defecto */
+                        transition: filter 0.3s ease;
+                        opacity: 0.8;
+                    }
+
+                    /* Al pasar el mouse, el logo recobra su color */
+                    .partner-card:hover img {
+                        filter: grayscale(0%);
+                        opacity: 1;
+                    }
+
+                    /* Etiqueta de descuento (Opcional) */
+                    .discount-badge {
+                        position: absolute;
+                        top: 10px;
+                        right: 10px;
+                        background-color: var(--accent-orange);
+                        color: white;
+                        font-size: 0.75rem;
+                        font-weight: bold;
+                        padding: 4px 8px;
+                        border-radius: 4px;
+                    }
+
+                    @media (max-width: 768px) {
+
+                /* 1. Ajuste del Logo Principal (Arriba) */
+                .hero-logo-container {
+                    padding: 20px 0; /* Un poco de aire arriba y abajo */
+                }
+
+                .logo-beneficios-img {
+                    width: 90%;       /* Ocupa el 90% de la pantalla */
+                    max-width: none;  /* Quitamos límites de escritorio */
+                    display: block;
+                    margin: 0 auto;   /* Centrado horizontalmente */
+                }
+
+                /* 2. Ajuste del Header (Texto) */
+                .benefits-header {
+                    flex-direction: column; /* Apilar elementos si hay más cosas */
+                    text-align: center;     /* Texto centrado */
+                    padding: 10px 20px;
+                    border: none;           /* Opcional: quitar la línea naranja en celular si molesta */
+                }
+
+                .header-text h1 {
+                    font-size: 1.8rem; /* Texto un poco más chico para que no se rompa */
+                    margin-bottom: 5px;
+                }
+
+                /* 3. Ajuste de los Logos de Aliados */
+                .container {
+                    width: 100%;    /* El contenedor usa todo el espacio disponible */
+                    padding: 0;     /* Quitamos padding extra del container */
+                }
+
+                .partners-grid {
+                    display: flex;             /* Usamos flex para una lista vertical */
+                    flex-direction: column;    /* Uno debajo del otro */
+                    align-items: center;       /* Todo centrado */
+                    gap: 20px;                 /* Espacio entre tarjetas */
+                }
+
+                .partner-card {
+                    width: 90%;       /* ¡Aquí está la clave! Tarjeta al 90% del ancho */
+                    height: auto;     /* Altura automática para adaptarse al logo */
+                    min-height: 150px;
+                    margin-bottom: 10px;
+                }
+                
+                .partner-card img {
+                    max-height: 100px; /* Control para que el logo no sea gigante dentro de la tarjeta */
+                }
+            }
+
+        </style>
+    </head>
+    <body>
+        <header class="benefits-header">
+                <img src="{% static 'logo.png' %}" alt="Fundación A Ganar" class="logo-fundacion">
+                
+                <div class="header-text">
+                    <h1>Club de Beneficios</h1>
+                    <p style="margin:0; color:#666;">Exclusivo para funcionarios</p>
+                </div>
+        </header>
+
+        <div class="hero-logo-container">
+            <img src="{% static 'logo_beneficios.jpeg' %}" alt="Programa Beneficios" class="logo-beneficios-img">
+        </div>
+        <section class="benefits-header">
+            <h1>Nuestros Aliados</h1>
+            <p>Disfruta de beneficios exclusivos en estos comercios presentando tu identificación de la fundación.</p>
+        </section>
+
+        <div class="container">
+            <div class="partners-grid">
+                
+                <div class="partner-card" title="Supermercado El Sol">
+                    <span class="discount-badge">15% OFF</span>
+                    <img src="{% static 'Logo ACJ PNG.png' %}" alt="Logo 3">
+                </div>
+
+                <div class="partner-card" title="Librería Central">
+                    <span class="discount-badge">10% OFF</span>
+                    <img src="{% static 'Logo Complejo la 10.jpg' %}" alt="Logo 3">
+                </div>
+
+                <div class="partner-card"><img src="{% static 'Logo Bertinat.jpg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo DaPie PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo DeliBar PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo El Dorado PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Equibisa PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Jamal fondo blanco.jpeg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Lauren fondo blanco.jpg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Oxígeno PNG.png' %}" alt="Logo 3"></div>
+
+                <div class="partner-card"><img src="{% static 'Logo Mamba PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo New Store PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Nicolini PNG.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo remeros.jpg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo repecho fondo blanco.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Siglo fondo blanco.png' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Lauren fondo blanco.jpg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Todo Uniformes.jpg' %}" alt="Logo 3"></div>
+                <div class="partner-card"><img src="{% static 'Logo Xelecta fondo blanco.png' %}" alt="Logo 3"></div>
+
+            </div>
+        </div>
+
+    </body>
+</html>

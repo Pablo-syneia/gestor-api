@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de Control - SIGAG</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f6f9; padding: 20px; }
+        .container { max-width: 98%; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        h1 { color: #333; text-align: center; margin-bottom: 20px;}
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 4px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #007bff; color: white; }
+        .btn { border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📡 Monitor de Asistencia en Vivo</h1>
+        
+        
+        <div class="text-center mb-4">
+            <a href="/admin/" class="btn btn-secondary">Ir al Panel Admin</a>
+            <a href="{% url 'exportar_excel' %}" class="btn btn-success ms-2">
+                📊 Exportar Asistencia (Excel)
+            </a>
+        </div>
+
+        <table class="table">
+            <thead>
+    <tr>
+        <th>Funcionario</th>
+        <th>Hora</th>
+        <th>Tipo</th>
+        <th>Sede</th> <th>Acciones</th>
+    </tr>
+</thead>
+            <tbody id="tabla-resultados">
+                {% for marca in marcas %}
+                <tr>
+                    <td>{{ marca.usuario }}</td>
+                    <td>{{ marca.fecha_hora|date:"H:i:s d/m/Y" }}</td>
+                    <td>{{ marca.tipo }}</td>
+                    <td>{{ marca.ubicacion.nombre }}</td>
+                    <td>
+                        {% if marca.latitud_marcada and marca.longitud_marcada %}
+                        
+                        <button type="button" class="btn btn-primary btn-sm btn-ver-mapa" 
+        data-bs-toggle="modal" 
+        data-bs-target="#modalMapa"
+        
+        data-lat="{{ marca.latitud_marcada|stringformat:'f' }}" 
+        data-lon="{{ marca.longitud_marcada|stringformat:'f' }}"
+        data-usuario="{{ marca.usuario }}"
+        data-lugar="{{ marca.ubicacion.nombre }}"
+
+        {% if marca.foto_evidencia %}
+        {% comment %} SI SE QUIERE MOSTRAR LA FOTO EN EL MAPA DESCOMENTAR ESTE BLOQUE Y COMENTAR EL SIGUIENTE
+        data-foto="{{ marca.foto_evidencia.url }}" {% endcomment %}
+        data-foto=""
+        {% else %}
+        data-foto=""
+        {% endif %}
+
+        data-target-lat="{{ marca.ubicacion.latitud|default:0|stringformat:'f' }}" 
+        data-target-lon="{{ marca.ubicacion.longitud|default:0|stringformat:'f' }}"
+        data-radio="{{ marca.ubicacion.radio_permitido|default:50 }}" 
+        data-lugar="{{ marca.ubicacion.nombre }}">
+    📍
+</button>
+
+                        {% else %}
+                        <span class="text-muted small">Sin GPS</span>
+                        {% endif %}
+
+                        {% if marca.foto_evidencia %}
+        <a href="{{ marca.foto_evidencia.url }}" target="_blank" class="btn btn-outline-dark btn-sm ms-1">
+            📷 Foto
+        </a>
+    {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" class="text-center text-danger">No hay registros recientes.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div> 
+
+    <div class="modal fade" id="modalMapa" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Ubicación Registrada</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="map" style="height: 400px; width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+    $(document).ready(function() {
+        var map = null;
+
+        $('#modalMapa').on('shown.bs.modal', function (event) {
+            var button = $(event.relatedTarget); 
+            
+            // 1. OBTENER DATOS
+            // Usamos parseFloat para asegurar números. Si falla, devuelve NaN.
+            var latUser = parseFloat(String(button.data('lat')).replace(',', '.'));
+            var lonUser = parseFloat(String(button.data('lon')).replace(',', '.'));
+            var Lugar = button.data('lugar');
+            var usuario = button.data('usuario');
+
+            var latTarget = parseFloat(String(button.data('target-lat')).replace(',', '.'));
+            var lonTarget = parseFloat(String(button.data('target-lon')).replace(',', '.'));
+            var radio = parseInt(button.data('radio')); 
+            
+
+            // 2. INICIALIZAR MAPA (CORRECCIÓN AQUÍ)
+            if (map !== null) {
+                map.remove(); 
+                map = null;
+            }
+
+            // CORRECCIÓN: Inicializamos EL MAPA YA CENTRADO EN EL USUARIO.
+            // Esto evita el error de "layerPointToLatLng" porque el mapa ya tiene proyección.
+            map = L.map('map').setView([latUser, lonUser], 16);
+
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 17,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+            var featureGroup = [];
+            var urlFoto = button.data('foto');
+
+// Crear contenido HTML para el popup
+var contenidoPopup = '<b>' + usuario + '</b><br>Marcó en ' + Lugar;
+
+// Si hay foto, la agregamos al HTML del popup con un tamaño pequeño (width 150px)
+if (urlFoto) {
+    contenidoPopup += '<br><br><img src="' + urlFoto + '" width="100" style="border-radius:5px; border: 1px solid #ccc;">';
+}
+            // 3. DIBUJAR AL FUNCIONARIO
+            var userMarker = L.marker([latUser, lonUser]).addTo(map)
+    .bindPopup(contenidoPopup) // <--- AQUÍ PONEMOS EL HTML
+    .openPopup();
+            featureGroup.push(userMarker);
+
+
+
+            // 4. DIBUJAR EL CÍRCULO (Solo si hay coordenadas válidas del lugar)
+            // Verificamos que no sean 0 ni NaN (Not a Number)
+            if (latTarget && lonTarget && !isNaN(latTarget) && !isNaN(lonTarget)) {
+                
+                var circle = L.circle([latTarget, lonTarget], {
+                    color: 'green',
+                    fillColor: '#2ecc71',
+                    fillOpacity: 0.2,
+                    radius: radio
+                }).addTo(map).bindPopup('Zona Permitida: ' + lugar);
+                
+                var centerMarker = L.circleMarker([latTarget, lonTarget], {
+                    radius: 4, color: 'green', fillColor: '#fff', fillOpacity: 1
+                }).addTo(map);
+
+                // Línea roja punteada conectando ambos puntos
+                var line = L.polyline([[latUser, lonUser], [latTarget, lonTarget]], {
+                    color: 'red',
+                    weight: 2,
+                    dashArray: '5, 10'
+                }).addTo(map);
+
+                featureGroup.push(circle);
+                
+                // 5. AUTO-ZOOM (Para que se vean ambos)
+                // Usamos un pequeño delay para asegurar que el modal terminó de abrirse
+                setTimeout(function(){ 
+                    var group = new L.featureGroup(featureGroup);
+                    map.fitBounds(group.getBounds(), {padding: [50, 50]});
+                }, 100);
+
+            } else {
+                // Si no hay coordenadas del lugar, solo centramos en el usuario
+                setTimeout(function(){ map.invalidateSize(); }, 100);
+            }
+        });
+
+      // Intervalo de actualización (ej: cada 5 segundos)
+    setInterval(function() {
+        cargarDatosTabla();
+    }, 5000);
+
+    function cargarDatosTabla() {
+        // Opción A: Si estás viendo el mapa, quizás NO quieras refrescar 
+        // para evitar saltos si justo vas a clickear otro botón.
+        // Si prefieres que se actualice igual de fondo, borra este if.
+        if ($('#modalMapa').hasClass('show')) {
+            console.log("Mapa abierto, pausando refresh...");
+            return; 
+        }
+
+        // Petición AJAX al servidor
+        $.ajax({
+            url: '', // VER NOTA ABAJO
+            type: 'GET',
+            success: function(data) {
+                // Reemplazamos SOLO el contenido del cuerpo de la tabla
+                $('#tabla-resultados').html(data);
+            },
+            error: function(xhr, status, error) {
+                console.error("Error al refrescar:", error);
+            }
+        });
+    }  
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirmación SIGAG</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f6f9; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 85%; max-width: 400px; }
+        .icon { font-size: 60px; margin-bottom: 10px; }
+        .entrada { color: #28a745; } /* Verde */
+        .salida { color: #fd7e14; }  /* Naranja */
+        h1 { margin: 0; font-size: 24px; color: #333; }
+        p { color: #666; margin: 5px 0; }
+        .info-box { background: #f8f9fa; border-radius: 8px; padding: 15px; margin-top: 20px; text-align: left; }
+        .info-label { font-size: 12px; color: #888; text-transform: uppercase; font-weight: bold; }
+        .info-value { font-size: 16px; color: #222; margin-bottom: 10px; display: block; }
+        .btn { display: inline-block; margin-top: 20px; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="icon {% if registro.tipo == 'ENTRADA' %}entrada{% else %}salida{% endif %}">
+            {% if registro.tipo == 'ENTRADA' %}
+                ✅
+            {% else %}
+                👋
+            {% endif %}
+        </div>
+
+        <h1>¡Marca Registrada!</h1>
+        <p>Has registrado tu <strong>{{ registro.tipo }}</strong> exitosamente.</p>
+
+        <div class="info-box">
+            <span class="info-label">Usuario</span>
+            <span class="info-value">{{ registro.usuario.username|title }}</span>
+
+            <span class="info-label">Ubicación</span>
+            <span class="info-value">{{ registro.ubicacion.nombre }}</span>
+
+            <span class="info-label">Fecha y Hora</span>
+            <span class="info-value">{{ registro.fecha_hora|date:"d/m/Y H:i" }}</span>
+        </div>
+
+        <a href="{% url 'cerrar_sesion' %}" class="btn" style="background-color: #6c757d;">Finalizar y Salir</a>
+    </div>
+
+</body>
+</html>

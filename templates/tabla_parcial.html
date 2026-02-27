@@ -1,0 +1,39 @@
+{% for marca in marcas %}
+<tr>
+    <td><strong>{{ marca.usuario.get_full_name|default:marca.usuario.username }}</strong></td>
+    
+    <td>{{ marca.fecha_hora|date:"H:i:s d/m/Y" }}</td>
+    
+    <td>
+        <span class="badge {% if marca.tipo == 'ENTRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+            {{ marca.tipo }}
+        </span>
+    </td>
+
+    <td><span class="fw-bold text-primary">{{ marca.ubicacion.nombre }}</span></td>
+
+    <td>
+        {% if marca.latitud_marcada and marca.longitud_marcada %}
+        <button type="button" class="btn btn-primary btn-sm btn-ver-mapa" 
+            data-bs-toggle="modal" data-bs-target="#modalMapa"
+            data-lat="{{ marca.latitud_marcada|stringformat:'f' }}" 
+            data-lon="{{ marca.longitud_marcada|stringformat:'f' }}"
+            data-usuario="{{ marca.usuario.get_full_name|default:marca.usuario.username }}"
+            data-lugar="{{ marca.ubicacion.nombre }}"
+            data-target-lat="{{ marca.ubicacion.latitud|default:0|stringformat:'f' }}" 
+            data-target-lon="{{ marca.ubicacion.longitud|default:0|stringformat:'f' }}"
+            data-radio="{{ marca.ubicacion.radio_permitido|default:50 }}">
+            📍
+        </button>
+        {% endif %}
+
+        {% if marca.foto_evidencia %}
+        <a href="{{ marca.foto_evidencia.url }}" target="_blank" class="btn btn-outline-dark btn-sm ms-1">📷 Foto</a>
+        {% endif %}
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="5" class="text-center text-danger">No hay registros recientes.</td>
+</tr>
+{% endfor %}
