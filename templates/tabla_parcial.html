@@ -1,6 +1,26 @@
 {% for marca in marcas %}
 <tr>
-    <td><strong>{{ marca.usuario.get_full_name|default:marca.usuario.username }}</strong></td>
+    <td>
+        {% with perfil=marca.usuario.perfil %}
+            {% if marca.tipo == 'ENTRADA' %}
+                {# Lógica para Horario L-V #}
+                {% if perfil.tipo_horario == 'LV' and perfil.hora_entrada_lv and marca.fecha_hora|date:"H:i:s" > perfil.hora_entrada_lv|time:"H:i:s" %}
+                    <strong class="text-danger" title="Entrada tardía (Asignada: {{ perfil.hora_entrada_lv }})">
+                        {{ marca.usuario.get_full_name|default:marca.usuario.username }}
+                    </strong>
+                {# Lógica para Horario L-J #}
+                {% elif perfil.tipo_horario == 'LJ' and perfil.hora_entrada_lj and marca.fecha_hora|date:"H:i:s" > perfil.hora_entrada_lj|time:"H:i:s" %}
+                    <strong class="text-danger" title="Entrada tardía (Asignada: {{ perfil.hora_entrada_lj }})">
+                        {{ marca.usuario.get_full_name|default:marca.usuario.username }}
+                    </strong>
+                {% else %}
+                    <strong>{{ marca.usuario.get_full_name|default:marca.usuario.username }}</strong>
+                {% endif %}
+            {% else %}
+                <strong>{{ marca.usuario.get_full_name|default:marca.usuario.username }}</strong>
+            {% endif %}
+        {% endwith %}
+    </td>
     
     <td>{{ marca.fecha_hora|date:"H:i:s d/m/Y" }}</td>
     
@@ -34,6 +54,6 @@
 </tr>
 {% empty %}
 <tr>
-    <td colspan="5" class="text-center text-danger">No hay registros recientes.</td>
+    <td colspan="5" class="text-center text-muted italic">No hay registros recientes.</td>
 </tr>
 {% endfor %}

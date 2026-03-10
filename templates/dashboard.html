@@ -19,16 +19,26 @@
     </style>
 </head>
 <body>
-
+    {% comment %} <div id="contenedor-alertas">
+    {% for alerta in alertas %}
+    <div class="alert alert-{{ alerta.clase_css }} alert-dismissible fade show" role="alert">
+        <strong>{{ alerta.funcionario }}</strong>: {{ alerta.mensaje }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+</div> {% endcomment %}
     <div class="container">
         <h1>📡 Monitor de Asistencia en Vivo</h1>
         
         
         <div class="text-center mb-4">
             <a href="/admin/" class="btn btn-secondary">Ir al Panel Admin</a>
-            <a href="{% url 'exportar_excel' %}" class="btn btn-success ms-2">
-                📊 Exportar Asistencia (Excel)
-            </a>
+            <a href="{% url 'mapa_asistencia' %}" class="btn btn-info text-white">
+        🗺 Ver Mapa en Tiempo Real
+    </a>
+    <a href="{% url 'exportar_excel' %}" class="btn btn-success">
+        Excel
+    </a>
         </div>
 
         <table class="table">

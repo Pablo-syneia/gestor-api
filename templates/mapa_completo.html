@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mapa de Asistencias - SIGAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        body, html, #map { margin: 0; padding: 0; height: 100%; width: 100%; }
+        .boton-volver {
+            position: absolute; top: 10px; left: 50px; z-index: 1000;
+            background: white; padding: 10px; border-radius: 5px;
+            text-decoration: none; font-family: Arial; font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3); color: #333;
+        }
+        #btn-reset {
+            position: absolute; bottom: 30px; left: 50%;
+            transform: translateX(-50%); z-index: 1000;
+            background: #007bff; color: white; padding: 12px 20px;
+            border-radius: 25px; border: none; font-family: Arial;
+            cursor: pointer; display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        /* Estilos de la Leyenda */
+        .legend {
+            background: white; padding: 10px; line-height: 18px;
+            color: #333; font-family: Arial, sans-serif; font-size: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2); border-radius: 5px;
+        }
+        .legend i {
+            width: 14px; height: 14px; float: left; margin-right: 8px;
+            opacity: 0.9; border-radius: 50%; border: 1px solid #fff;
+        }
+        /* Estilo para la foto en el popup */
+        .popup-foto {
+            width: 100%;
+            max-width: 150px;
+            margin-top: 8px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <a href="{% url 'dashboard' %}" class="boton-volver">
+        ⬅ Volver | Mapa del {{ hoy|date:"d/m/Y" }}
+    </a>
+
+    <button id="btn-reset" onclick="resetearMapa()">Ver todo Uruguay</button>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+    <script>
+    var map = L.map('map').setView([-32.522779, -55.765835], 7);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    var markersCluster = L.markerClusterGroup({
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        zoomToBoundsOnClick: true
+    });
+
+    {% for r in registros %}
+        var lat = parseFloat("{{ r.latitud_marcada|stringformat:'.6f' }}".replace(',', '.'));
+        var lon = parseFloat("{{ r.longitud_marcada|stringformat:'.6f' }}".replace(',', '.'));
+
+        if (!isNaN(lat) && !isNaN(lon)) {
+            // Lógica de colores
+            var color = "{{ r.tipo }}" === 'ENTRADA' ? 'green' : 'orange';
+            {% if r.fuera_de_horario %} color = 'red'; {% endif %}
+
+            var marker = L.circleMarker([lat, lon], {
+                radius: 10,
+                fillColor: color,
+                color: "#fff",
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9
+            });
+
+            // Preparamos el HTML del Popup con la lógica de la foto
+            let popupContent = `
+                <div style="font-family: Arial; min-width: 160px; text-align: center;">
+                    <b style="font-size: 14px;">{{ r.usuario.get_full_name|default:r.usuario.username }}</b><br>
+                    <hr style="margin: 5px 0;">
+                    <div style="text-align: left; font-size: 12px;">
+                        <b>Evento:</b> {{ r.tipo }}<br>
+                        <b>Hora:</b> {{ r.fecha_hora|date:'H:i' }}<br>
+                        <b>Sede:</b> {{ r.ubicacion.nombre }}
+                    </div>
+                    {% if r.foto_evidencia %}
+                        <a href="{{ r.foto_evidencia.url }}" target="_blank">
+                            <img src="{{ r.foto_evidencia.url }}" class="popup-foto" alt="Selfie de evidencia">
+                        </a>
+                        <small style="color: #666; font-size: 10px;">Clic para ampliar</small>
+                    {% else %}
+                        <div style="margin-top: 5px; color: #999; font-style: italic; font-size: 11px;">Sin foto</div>
+                    {% endif %}
+                </div>
+            `;
+
+            marker.bindPopup(popupContent);
+            
+            marker.on('click', function(e) {
+                map.flyTo(e.latlng, 16);
+            });
+            
+            markersCluster.addLayer(marker);
+        }
+    {% endfor %}
+
+    map.addLayer(markersCluster);
+
+    // Leyenda
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function (map) {
+        var div = L.DomUtil.create('div', 'legend');
+        div.innerHTML += '<b>Referencias</b><br>';
+        div.innerHTML += '<i style="background: green"></i> Entrada<br>';
+        div.innerHTML += '<i style="background: orange"></i> Salida<br>';
+        div.innerHTML += '<i style="background: red"></i> Fuera de Horario<br>';
+        return div;
+    };
+    legend.addTo(map);
+
+    if (markersCluster.getLayers().length > 0) {
+        map.fitBounds(markersCluster.getBounds().padding([50, 50]));
+    }
+
+    var btnReset = document.getElementById('btn-reset');
+    function resetearMapa() {
+        if (markersCluster.getLayers().length > 0) {
+            map.fitBounds(markersCluster.getBounds().padding([50, 50]));
+        } else {
+            map.setView([-32.522779, -55.765835], 7);
+        }
+    }
+
+    map.on('zoomend', function() {
+        map.getZoom() > 10 ? btnReset.style.display = 'block' : btnReset.style.display = 'none';
+    });
+</script>
+</body>
+</html>

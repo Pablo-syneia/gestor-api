@@ -10,4 +10,6 @@ urlpatterns = [
     path('salir/', views.cerrar_sesion, name='cerrar_sesion'),
     path('beneficios/', views.beneficios_view, name='beneficios'),
     path('dashboard/exportar/', views.exportar_asistencia_excel, name='exportar_excel'),
+    path('mapa-asistencias/', views.mapa_asistencia_view, name='mapa_asistencia'),
+    path('marcar-selfie/', views.marcar_asistencia_selfie, name='marcar_selfie'),
 ]

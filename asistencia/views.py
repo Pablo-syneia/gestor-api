@@ -8,18 +8,48 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import logout
 from django.utils import timezone
+from datetime import datetime, time
 from django.utils.timezone import localtime
 from django.urls import reverse
 from datetime import timedelta
 import locale
+from .utils import obtener_estado_asistencia
 from .models import Ubicacion, RegistroAsistencia, Funcionario # Asegúrate de importar Funcionario
 
 @staff_member_required(login_url='login')
 def dashboard_view(request):
     registros = RegistroAsistencia.objects.all().select_related('usuario', 'ubicacion').order_by('-fecha_hora')[:50]
-    context = {'marcas': registros}
     
-    # Manejo de AJAX para el auto-refresh
+    alertas = []
+    # Prueba con tu usuario (reemplaza 'tu_cedula' por el valor real)
+    try:
+        mi_perfil = Funcionario.objects.get(user__username='pablo') 
+        estado, hora_ref = obtener_estado_asistencia(mi_perfil)
+        
+        # SOLO si no ha marcado y ya es tarde, aparece el banner
+        if estado == "AUSENTE_ALERTA":
+            alertas.append({
+                'funcionario': mi_perfil.nombreApellido,
+                'mensaje': f"Falta marcar entrada (Debía: {hora_ref})",
+                'clase_css': 'danger'
+            })
+            
+        # Para resaltar en la tabla, pasamos información extra
+        # Podríamos marcar quiénes llegaron tarde hoy
+        tardanzas_hoy = RegistroAsistencia.objects.filter(
+            fecha_hora__date=timezone.now().date(),
+            tipo='ENTRADA'
+        ).values_list('usuario_id', flat=True) # Esto es simplificado
+        
+    except Funcionario.DoesNotExist:
+        tardanzas_hoy = []
+
+    context = {
+        'marcas': registros,
+        'alertas': alertas,
+        'hoy': timezone.now().date()
+    }
+    
     if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return render(request, 'tabla_parcial.html', context)
     
@@ -106,25 +136,28 @@ def cerrar_sesion(request):
 
 @staff_member_required(login_url='login')
 def exportar_asistencia_excel(request):
-    # Configuramos el idioma a español para las fechas
+    # 1. Configuración de idioma para fechas
     try:
-        # En Windows suele ser 'es_ES' o 'Spanish_Spain'
-        # En Linux/PythonAnywhere suele ser 'es_ES.UTF-8'
         locale.setlocale(locale.LC_TIME, 'es_ES.UTF-8')
     except locale.Error:
         try:
             locale.setlocale(locale.LC_TIME, 'es_ES')
         except locale.Error:
-            pass # Si falla, usará el formato por defecto
+            pass 
 
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Reporte SIGAG"
-    headers = ['Fecha', 'Funcionario', 'CI', 'Sede', 'Hora Entrada', 'Hora Salida', 'Total Horas']
+    
+    # AGREGAMOS 'Ver Foto' a los encabezados
+    headers = ['Fecha', 'Funcionario', 'CI', 'Sede', 'Hora Entrada', 'Hora Salida', 'Total Horas', 'Ver Foto']
     ws.append(headers)
 
     registros = RegistroAsistencia.objects.all().select_related('usuario', 'ubicacion').order_by('fecha_hora')
     jornadas = {}
+
+    # Tu dominio estático de ngrok para construir el enlace completo
+    base_url = "https://b54f-2800-a4-2b69-f600-2d2d-c225-6270-7331.ngrok.app"
 
     for r in registros:
         fecha_local = localtime(r.fecha_hora)
@@ -133,18 +166,26 @@ def exportar_asistencia_excel(request):
 
         if key not in jornadas:
             jornadas[key] = {
-                'fecha_obj': fecha_local, # Guardamos el objeto para formatear después
+                'fecha_obj': fecha_local,
                 'nombre': f"{r.usuario.first_name} {r.usuario.last_name}",
                 'ci': r.usuario.username,
                 'sede': r.ubicacion.nombre,
                 'entrada': None,
-                'salida': None
+                'salida': None,
+                'foto_url': None # Guardaremos la URL de la foto aquí
             }
 
         if r.tipo == 'ENTRADA' and not jornadas[key]['entrada']:
             jornadas[key]['entrada'] = fecha_local
+            # Si la entrada tiene foto, guardamos el link
+            if r.foto_evidencia:
+                jornadas[key]['foto_url'] = f"{base_url}{r.foto_evidencia.url}"
+                
         elif r.tipo == 'SALIDA':
             jornadas[key]['salida'] = fecha_local
+            # Si no hay foto de entrada pero hay de salida, o si preferís la de salida
+            if r.foto_evidencia and not jornadas[key]['foto_url']:
+                jornadas[key]['foto_url'] = f"{base_url}{r.foto_evidencia.url}"
 
     for j in jornadas.values():
         ent, sal = j['entrada'], j['salida']
@@ -154,18 +195,28 @@ def exportar_asistencia_excel(request):
             h, m = int(diff.total_seconds() // 3600), int((diff.total_seconds() % 3600) // 60)
             total = f"{h}h {m}m"
 
-        # Formateamos la fecha: miércoles, 25 de febrero de 2026
-        # %A: día completo, %d: día mes, %B: mes completo, %Y: año
         fecha_formateada = j['fecha_obj'].strftime('%A, %d de %B de %Y')
 
-        ws.append([
+        # Creamos la fila
+        row = [
             fecha_formateada, j['nombre'], j['ci'], j['sede'],
             ent.strftime('%H:%M:%S') if ent else "Sin registro",
             sal.strftime('%H:%M:%S') if sal else "Sin registro",
             total
-        ])
+        ]
+        
+        # Añadimos el link a la celda si existe la foto
+        ws.append(row)
+        if j['foto_url']:
+            # La última celda de esta fila es la columna 'Ver Foto' (columna 8 o 'H')
+            last_row = ws.max_row
+            ws.cell(row=last_row, column=8).value = "Ver Selfie"
+            ws.cell(row=last_row, column=8).hyperlink = j['foto_url']
+            ws.cell(row=last_row, column=8).style = "Hyperlink"
+        else:
+            ws.cell(row=ws.max_row, column=8).value = "Sin Foto"
 
-    # Ajuste de ancho de columnas
+    # Ajuste de ancho de columnas (añadimos la columna H al bucle)
     for col in ws.columns:
         max_len = 0
         column = col[0].column_letter
@@ -184,3 +235,70 @@ def exportar_asistencia_excel(request):
 
 
 dashboard = dashboard_view
+
+
+@staff_member_required(login_url='login')
+def mapa_asistencia_view(request):
+    # 1. Obtener el inicio y fin del día en hora local
+    ahora_local = timezone.localtime(timezone.now())
+    hoy = ahora_local.date()
+    
+    # Creamos el inicio del día (00:00:00) y el final (23:59:59)
+    inicio_dia = timezone.make_aware(datetime.combine(hoy, time.min))
+    fin_dia = timezone.make_aware(datetime.combine(hoy, time.max))
+
+    # 2. Filtrar usando un rango (range)
+    registros = RegistroAsistencia.objects.filter(
+        fecha_hora__range=(inicio_dia, fin_dia),
+        latitud_marcada__isnull=False,
+        longitud_marcada__isnull=False
+    ).select_related('usuario', 'ubicacion').order_by('-fecha_hora')
+
+    # Debug opcional: imprime en la consola del servidor cuántos registros encontró
+    # print(f"DEBUG: Buscando entre {inicio_dia} y {fin_dia}. Encontrados: {registros.count()}")
+
+    return render(request, 'mapa_completo.html', {
+        'registros': registros,
+        'hoy': hoy
+    })
+    
+@login_required
+def marcar_asistencia_selfie(request):
+    try:
+        # 1. Validar Perfil y Estado
+        perfil = request.user.perfil
+        if perfil.estado != "ALTA":
+            return HttpResponse(f"🚫 Acceso denegado. Su estado actual es: {perfil.estado}", status=403)
+    except Exception:
+        return HttpResponse("❌ Error: Usuario sin perfil de funcionario.", status=403)
+
+    # 2. Determinar Tipo de Marca
+    ultimo_registro = RegistroAsistencia.objects.filter(usuario=request.user).order_by('-fecha_hora').first()
+    tipo_marca = 'SALIDA' if ultimo_registro and ultimo_registro.tipo == 'ENTRADA' else 'ENTRADA'
+
+    if request.method == "POST":
+        lat_str = request.POST.get('latitud')
+        lon_str = request.POST.get('longitud')
+        foto = request.FILES.get('foto_evidencia')
+
+        if not foto:
+            return HttpResponse("⚠️ Error: La selfie es obligatoria.", status=400)
+
+        # Buscamos la ubicación 'SELFIE' que creamos en el Paso 1
+        ubicacion_selfie = get_object_or_404(Ubicacion, codigo_qr='SELFIE')
+
+        # Guardar Registro
+        nuevo_registro = RegistroAsistencia.objects.create(
+            usuario=request.user,
+            ubicacion=ubicacion_selfie,
+            tipo=tipo_marca,
+            latitud_marcada=float(lat_str.replace(',', '.')),
+            longitud_marcada=float(lon_str.replace(',', '.')),
+            foto_evidencia=foto
+        )
+
+        return render(request, 'resultado_asistencia.html', {'registro': nuevo_registro})
+
+    # GET: Mostrar el formulario de cámara
+    return render(request, 'marcar_selfie_libre.html', {'tipo': tipo_marca})
+

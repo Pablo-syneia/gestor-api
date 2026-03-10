@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIGAG - Marcación Selfie</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; font-family: sans-serif; }
+        .container { max-width: 500px; margin-top: 20px; }
+        #video { width: 100%; border-radius: 15px; background: #000; transform: scaleX(-1); } /* Espejo para selfie */
+        #canvas { display: none; }
+        #photo-preview { width: 100%; border-radius: 15px; display: none; margin-bottom: 10px; }
+        .btn-xl { padding: 15px; font-size: 1.2rem; font-weight: bold; width: 100%; border-radius: 10px; }
+        .status-badge { font-size: 0.9rem; padding: 5px 10px; border-radius: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container text-center">
+    <h3 class="mb-3">Registro de {{ tipo }}</h3>
+    
+    <div id="status-msg" class="alert alert-info">Cargando GPS y Cámara...</div>
+
+    <div class="card shadow-sm p-3 mb-4">
+        <video id="video" autoplay playsinline></video>
+        <img id="photo-preview" src="">
+        <canvas id="canvas" width="640" height="480"></canvas>
+
+        <form id="form-asistencia" method="POST" enctype="multipart/form-data" class="mt-3">
+            {% csrf_token %}
+            <input type="hidden" name="latitud" id="lat">
+            <input type="hidden" name="longitud" id="lon">
+            <input type="file" name="foto_evidencia" id="foto_input" hidden>
+
+            <button type="button" id="btn-snap" class="btn btn-primary btn-xl mb-3">
+                📸 Capturar Foto
+            </button>
+
+            <button type="submit" id="btn-submit" class="btn btn-success btn-xl" style="display: none;">
+                ✅ Confirmar {{ tipo }}
+            </button>
+            
+            <button type="button" id="btn-retry" class="btn btn-outline-secondary btn-sm mt-2" style="display: none;">
+                Repetir foto
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const photoPreview = document.getElementById('photo-preview');
+    const btnSnap = document.getElementById('btn-snap');
+    const btnSubmit = document.getElementById('btn-submit');
+    const btnRetry = document.getElementById('btn-retry');
+    const statusMsg = document.getElementById('status-msg');
+    const fotoInput = document.getElementById('foto_input');
+
+    // 1. Obtener GPS inmediatamente
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            document.getElementById('lat').value = pos.coords.latitude;
+            document.getElementById('lon').value = pos.coords.longitude;
+            statusMsg.innerHTML = "📍 Ubicación obtenida correctamente";
+            statusMsg.className = "alert alert-success";
+        },
+        (err) => {
+            statusMsg.innerHTML = "❌ Error GPS: Activá la ubicación en tu celular.";
+            statusMsg.className = "alert alert-danger";
+        }
+    );
+
+    // 2. Iniciar Cámara Frontal
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+        .then(stream => {
+            video.srcObject = stream;
+        })
+        .catch(err => {
+            alert("No se pudo acceder a la cámara. Verificá los permisos del navegador.");
+        });
+
+    // 3. Capturar Foto
+    btnSnap.addEventListener('click', () => {
+        const context = canvas.getContext('2d');
+        // Dibujamos la imagen (invertida para que se vea como en el preview)
+        context.translate(640, 0);
+        context.scale(-1, 1);
+        context.drawImage(video, 0, 0, 640, 480);
+        
+        canvas.toBlob(blob => {
+            // Convertir a archivo para el input de Django
+            const file = new File([blob], "selfie.jpg", { type: "image/jpeg" });
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            fotoInput.files = dataTransfer.files;
+
+            // UI Changes
+            photoPreview.src = URL.createObjectURL(blob);
+            photoPreview.style.display = 'block';
+            video.style.display = 'none';
+            btnSnap.style.display = 'none';
+            btnSubmit.style.display = 'block';
+            btnRetry.style.display = 'inline-block';
+        }, 'image/jpeg', 0.8);
+    });
+
+    // 4. Reintentar
+    btnRetry.addEventListener('click', () => {
+        video.style.display = 'block';
+        photoPreview.style.display = 'none';
+        btnSnap.style.display = 'block';
+        btnSubmit.style.display = 'none';
+        btnRetry.style.display = 'none';
+    });
+</script>
+
+</body>
+</html>

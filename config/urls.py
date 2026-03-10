@@ -26,3 +26,10 @@ urlpatterns = [
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+else:
+    # Si por alguna razón DEBUG está en False en tu oficina, esto lo fuerza
+    from django.views.static import serve
+    import re
+    urlpatterns += [
+        path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    ]
